@@ -5,13 +5,17 @@ namespace Core.Import;
 
 public static class BookJsonImporter
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     public static ImportResult<BookDto> Load(string path)
     {
         try
         {
             string json = File.ReadAllText(path);
-            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-            List<BookDto>? rawItems = JsonSerializer.Deserialize<List<BookDto>>(json, options);
+            List<BookDto>? rawItems = JsonSerializer.Deserialize<List<BookDto>>(json, JsonOptions);
 
             if (rawItems is null || rawItems.Count == 0)
             {
@@ -48,18 +52,18 @@ public static class BookJsonImporter
 
     private static string? Validate(BookDto? book) => book switch
     {
-        null 
+        null
             => "порожній об'єкт (null)",
 
-        { Id: null or "" } 
+        { Id: null or "" }
             => "ідентифікатор книги порожній",
 
-        { Isbn: null or "" } or { Title: null or "" } 
+        { Isbn: null or "" } or { Title: null or "" }
             => "ISBN або назва книги порожні",
 
-        { Year: var y } when y < 1450 || y > DateTime.Now.Year 
+        { Year: var y } when y < 1450 || y > DateTime.Now.Year
             => $"рік '{y}' поза допустимими межами (1450-{DateTime.Now.Year})",
 
-        _ => null 
+        _ => null
     };
 }

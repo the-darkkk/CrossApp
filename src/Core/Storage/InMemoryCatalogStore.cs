@@ -4,8 +4,9 @@ using Core.Domain;
 namespace Core.Storage;
 
 /// <summary>
-/// Аліас сховища каталогу в пам'яті для сумісності з шаблоном завдань та DI.
+/// Аліас InMemoryBookStore для сумісності з ICatalogStore у тестах ранніх лабораторних.
 /// </summary>
+[Obsolete("Використовуйте InMemoryBookStore безпосередньо або EfCatalogStore через DI.")]
 public sealed class InMemoryCatalogStore : ICatalogStore
 {
     private readonly InMemoryBookStore _inner;

@@ -1,20 +1,38 @@
 # CrossApp — Бібліотечна система
 
-Наскрізний навчальний проєкт з крос-платформного програмування на базі .NET 8 / 10.
+Наскрізний навчальний проєкт з крос-платформного програмування на базі .NET 10.
 Предметна область: «Бібліотека» (`Book`, `BookCopy`, `Reader`, `Loan`).
 
 ## Структура рішення
 
 ```text
-src/
-├── Api/                  # Minimal API (ASP.NET Core), OpenAPI, Scalar, ендпоінти
-├── Cli/                  # Точка входу CLI, конфігурація
-├── Core/                 # Доменна модель, інтерфейси (чистий C#, без EF Core)
-└── Infrastructure/       # EF Core, AppDbContext, EfCatalogStore, SQLite, Migrations
-tests/
-├── Api.Tests/            # Інтеграційні тести API та EfCatalogStore
-└── Core.Tests/           # xUnit тести доменної моделі та сервісів
+CrossApp/
+├── .editorconfig             # Єдині правила форматування та аналізаторів коду
+├── Directory.Build.props     # Спільні налаштування збірки (Nullable, TreatWarningsAsErrors)
+├── src/
+│   ├── Api/                  # Minimal API (ASP.NET Core), OpenAPI, Scalar, ProblemDetails, DI
+│   ├── Cli/                  # Точка входу CLI, конфігурація
+│   ├── Contracts/            # Спільні DTO та контракти обміну даними
+│   ├── Core/                 # Доменна модель, інтерфейси сховищ, винятки (чистий C#, без EF Core)
+│   ├── Infrastructure/       # EF Core, AppDbContext, EfCatalogStore, SQLite, Migrations
+│   └── Web/                  # Blazor-клієнт (Interactive Server)
+└── tests/
+    ├── Api.Tests/            # Інтеграційні тести API та EfCatalogStore
+    └── Core.Tests/           # xUnit тести домену, сервісів та архітектурних обмежень
 ```
+
+## Архітектура та напрямок залежностей
+
+Залежності в рішенні спрямовані всередину — до доменної моделі (`Core`):
+
+* `Core` — нічого з проєктів рішення не використовує (не має залежностей від EF Core чи ASP.NET).
+* `Contracts` — незалежні DTO-контракти для взаємодії між `Api` та клієнтами.
+* `Infrastructure -> Core` — реалізація збереження даних через EF Core та SQLite (`AppDbContext`, `EfCatalogStore`).
+* `Api -> Core, Infrastructure, Contracts` — REST API, валідація, мапінг, обробка помилок та композиція залежностей (DI).
+* `Cli -> Core` — консольний клієнт для імпорту/експорту та аналітичних звітів.
+* `Web -> Contracts` — вебклієнт Blazor, який взаємодіє з `Api` виключно по HTTP.
+* `Core.Tests -> Core` — модульні тести бізнес-логіки та тест-вартовий архітектурних залежностей.
+* `Api.Tests -> Api, Contracts` — інтеграційні тести HTTP-ендпоінтів.
 
 ## Запуск та конфігурація
 
@@ -39,7 +57,9 @@ Remove-Item Env:\CROSSAPP_Storage__FileName
 # CROSSAPP_DATA_PATH=/tmp/data dotnet run --project src/Cli -- export
 # CROSSAPP_Integration__ApiKey=prod-key dotnet run --project src/Cli -- export
 
-# Запуск тестів
+# Перевірка форматування, збірка без попереджень та запуск тестів
+dotnet format --verify-no-changes
+dotnet build -warnaserror
 dotnet test
 ```
 
@@ -95,17 +115,24 @@ dotnet run --project src/Api
 - Документація Scalar UI: `http://localhost:5080/scalar/v1`
 - OpenAPI JSON: `http://localhost:5080/openapi/v1.json`
 
+### Контракти та обробка помилок
+- Серіалізація JSON явно налаштована у стилі `camelCase` (`JsonNamingPolicy.CamelCase`).
+- Усі помилки API (`400 Bad Request`, `404 Not Found`, `409 Conflict`) повертаються в єдиному стандартному форматі **RFC 9457 `ProblemDetails`** (`application/problem+json`). Доменні винятки `DomainException` перехоплюються через `IExceptionHandler` і трансформуються у відповідь `409 Conflict` без витоку stack trace у `Production`.
+
 ### Маршрути API
 
 | Метод | Маршрут | Опис | Тіло запиту | Коди |
 |---|---|---|---|---|
 | GET | `/health` | Перевірка стану API | — | 200 |
-| GET | `/api/books` | Список книг (`search`, `author`, `page`, `pageSize`) | — | 200 |
-| GET | `/api/books/{id}` | Книга за ID | — | 200, 404 |
-| GET | `/api/books/low-stock` | Книги з залишком примірників менше порогу (`threshold`) | — | 200 |
-| POST | `/api/books` | Створення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 201, 400, 409 |
-| PUT | `/api/books/{id}` | Оновлення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 200, 400, 404 |
-| DELETE | `/api/books/{id}` | Видалення книги | — | 204, 404 |
+| GET | `/api/v1/books` | Список книг (`search`, `author`, `sortBy`, `sortDesc`, `page`, `pageSize`) | — | 200 |
+| GET | `/api/v1/books/{id}` | Книга за ID | — | 200, 404 |
+| GET | `/api/v1/books/low-stock` | Книги з залишком примірників менше порогу (`threshold`) | — | 200 |
+| POST | `/api/v1/books` | Створення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 201, 400, 409 |
+| PUT | `/api/v1/books/{id}` | Оновлення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 200, 400, 404, 409 |
+| DELETE | `/api/v1/books/{id}` | Видалення книги | — | 204, 404 |
+
+### Версіонування маршрутів (`/api/v1/...`)
+Усі ендпоінти каталогу версіоновані під префіксом `/api/v1/`. У разі внесення несумісних змін до структури DTO або семантики відповідей контракт `v1` залишається замороженим для зворотної сумісності наявних клієнтів, а нова версія розгортається паралельно за маршрутом `/api/v2/...` із попереднім періодом підтримки та оголошенням `v1` застарілою (deprecated) перед виведенням з експлуатації.
 
 ## База даних SQLite та EF Core
 
@@ -141,16 +168,16 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 ## Веб-інтерфейс
 
 ### Архітектура та режим виконання
-* **Обраний режим:** Blazor Web App у режимі **Interactive Server** (`@rendermode InteractiveServer`).
-* **Де виконується код:** увесь C#-код компонентів та типізований `BooksApiClient` виконуються на стороні сервера `src/Web`, а оновлення DOM передаються у браузер клієнта через постійне з'єднання **SignalR**.
-* **Взаємодія з API та CORS:** `src/Web` не має посилання на `Infrastructure` чи базу даних SQLite і взаємодіє з `src/Api` виключно через HTTP-контракт (`src/Contracts`). Оскільки в режимі Interactive Server запити до API виконуються server-to-server, браузерний CORS їх не блокує, проте в `src/Api` налаштовано політику CORS для origin вебклієнта (`Cors:WebOrigin`) на випадок використання браузерних клієнтів (Blazor WebAssembly / SPA).
+- **Обраний режим:** Blazor Web App у режимі **Interactive Server** (`@rendermode InteractiveServer`).
+- **Де виконується код:** увесь C#-код компонентів та типізований `BooksApiClient` виконуються на стороні сервера `src/Web`, а оновлення DOM передаються у браузер клієнта через постійне з'єднання **SignalR**.
+- **Взаємодія з API та CORS:** `src/Web` не має посилання на `Infrastructure` чи базу даних SQLite і взаємодіє з `src/Api` виключно через HTTP-контракт (`src/Contracts`). Оскільки в режимі Interactive Server запити до API виконуються server-to-server, браузерний CORS їх не блокує, проте в `src/Api` налаштовано політику CORS для origin вебклієнта (`Cors:WebOrigin`) на випадок використання браузерних клієнтів (Blazor WebAssembly / SPA).
 
 ### Конфігурація
-* **`src/Api/appsettings.json`**:
-  * `ConnectionStrings:AppDb` — шлях до файлу БД SQLite (`Data Source=data/app.db`).
-  * `Cors:WebOrigin` — дозволений origin вебклієнта (`http://localhost:5090`).
-* **`src/Web/appsettings.json`**:
-  * `Api:BaseUrl` — базова адреса REST API (`http://localhost:5080`).
+- **`src/Api/appsettings.json`**:
+  - `ConnectionStrings:AppDb` — шлях до файлу БД SQLite (`Data Source=data/app.db`).
+  - `Cors:WebOrigin` — дозволений origin вебклієнта (`http://localhost:5090`).
+- **`src/Web/appsettings.json`**:
+  - `Api:BaseUrl` — базова адреса REST API (`http://localhost:5080`).
 
 ### Запуск застосунку (два процеси)
 1. **Термінал 1 — запуск REST API (порт `5080`):**

@@ -4,10 +4,9 @@ using Core.Domain;
 namespace Core.Storage;
 
 /// <summary>
-/// Додаткове завдання 3: Фабрика для створення сховища за аргументами командного рядка.
-/// Порівняння: у Program.cs можна обійтися тернарним оператором, але фабрика
-/// інкапсулює логіку вибору реалізації і спрощує composition root.
+/// Фабрика для створення сховища за аргументами командного рядка.
 /// </summary>
+[Obsolete("Не використовується: Cli безпосередньо створює FileCatalogStore, Api — EfCatalogStore через DI.")]
 public static class StoreFactory
 {
     /// <summary>

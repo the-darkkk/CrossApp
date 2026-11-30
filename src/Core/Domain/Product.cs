@@ -5,6 +5,7 @@ namespace Core.Domain;
 /// <summary>
 /// Аліас/фабрика для доменної сутності книги під універсальну назву Product.
 /// </summary>
+[Obsolete("Використовуйте Book.Create та Book.FromDto безпосередньо.")]
 public static class Product
 {
     public static Book Create(string id, string sku, string name, string unit, int quantity)
