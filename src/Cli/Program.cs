@@ -37,7 +37,7 @@ Console.WriteLine(apiKey is null ? "ApiKey: не заданий" : $"ApiKey: п�
 var store = new FileCatalogStore(dataFilePath);
 var service = new LendingService(store);
 
-var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "export";
+var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "export";
 
 try
 {

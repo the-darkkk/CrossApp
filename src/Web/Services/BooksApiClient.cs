@@ -21,14 +21,14 @@ public sealed class BooksApiClient(HttpClient http)
         qs.Add($"page={page}");
         qs.Add($"pageSize={pageSize}");
 
-        var url = "/api/books?" + string.Join("&", qs);
+        var url = "/api/v1/books?" + string.Join("&", qs);
         return await http.GetFromJsonAsync<PagedResult<BookDto>>(url, ct)
                ?? new PagedResult<BookDto>([], 0, page, pageSize);
     }
 
     public async Task<BookDto?> GetBookAsync(string id, CancellationToken ct = default)
     {
-        var resp = await http.GetAsync($"/api/books/{id}", ct);
+        var resp = await http.GetAsync($"/api/v1/books/{id}", ct);
         if (resp.StatusCode == HttpStatusCode.NotFound) return null;
         resp.EnsureSuccessStatusCode();
         return await resp.Content.ReadFromJsonAsync<BookDto>(ct);
@@ -36,14 +36,14 @@ public sealed class BooksApiClient(HttpClient http)
 
     public async Task<List<BookDto>> GetLowStockAsync(int threshold = 5, CancellationToken ct = default)
     {
-        return await http.GetFromJsonAsync<List<BookDto>>($"/api/books/low-stock?threshold={threshold}", ct)
+        return await http.GetFromJsonAsync<List<BookDto>>($"/api/v1/books/low-stock?threshold={threshold}", ct)
                ?? [];
     }
 
     public async Task<(BookDto? book, Dictionary<string, string[]>? errors, string? conflictMessage)>
         CreateBookAsync(SaveBookRequest req, CancellationToken ct = default)
     {
-        var resp = await http.PostAsJsonAsync("/api/books", req, ct);
+        var resp = await http.PostAsJsonAsync("/api/v1/books", req, ct);
         if (resp.IsSuccessStatusCode)
             return (await resp.Content.ReadFromJsonAsync<BookDto>(ct), null, null);
 
@@ -65,7 +65,7 @@ public sealed class BooksApiClient(HttpClient http)
     public async Task<(BookDto? book, Dictionary<string, string[]>? errors, bool notFound)>
         UpdateBookAsync(string id, SaveBookRequest req, CancellationToken ct = default)
     {
-        var resp = await http.PutAsJsonAsync($"/api/books/{id}", req, ct);
+        var resp = await http.PutAsJsonAsync($"/api/v1/books/{id}", req, ct);
         if (resp.IsSuccessStatusCode)
             return (await resp.Content.ReadFromJsonAsync<BookDto>(ct), null, false);
 
@@ -90,7 +90,7 @@ public sealed class BooksApiClient(HttpClient http)
 
     public async Task<bool> DeleteBookAsync(string id, CancellationToken ct = default)
     {
-        var resp = await http.DeleteAsync($"/api/books/{id}", ct);
+        var resp = await http.DeleteAsync($"/api/v1/books/{id}", ct);
         return resp.IsSuccessStatusCode;
     }
 }

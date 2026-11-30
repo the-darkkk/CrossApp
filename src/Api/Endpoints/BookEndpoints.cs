@@ -10,9 +10,9 @@ public static class BookEndpoints
 {
     public static void MapBooks(this WebApplication app)
     {
-        var group = app.MapGroup("/api/books").WithTags("Books");
+        var group = app.MapGroup("/api/v1/books").WithTags("Books");
 
-        // GET /api/books (пагінація, пошук, фільтр за автором, сортування)
+        // GET /api/v1/books (пагінація, пошук, фільтр за автором, сортування)
         group.MapGet("/", (ICatalogStore store, string? search, string? author,
             string? sortBy, bool? sortDesc, int? page, int? pageSize) =>
         {
@@ -48,20 +48,20 @@ public static class BookEndpoints
             return Results.Ok(list.Select(ToDto).ToList());
         });
 
-        // GET /api/books/low-stock?threshold=5
+        // GET /api/v1/books/low-stock?threshold=5
         group.MapGet("/low-stock", (ICatalogStore store, int? threshold) =>
         {
             int limit = threshold.GetValueOrDefault(5);
             return Results.Ok(store.List().Where(b => b.Quantity < limit).Select(ToDto).ToList());
         });
 
-        // GET /api/books/{id}
+        // GET /api/v1/books/{id}
         group.MapGet("/{id}", (string id, ICatalogStore store) =>
             store.GetById(id) is { } found
                 ? Results.Ok(ToDto(found))
                 : Results.Problem(statusCode: 404, title: "Not Found", detail: $"Book {id} not found."));
 
-        // POST /api/books
+        // POST /api/v1/books
         group.MapPost("/", (SaveBookRequest request, ICatalogStore store) =>
         {
             if (!request.TryValidate(out var errors))
@@ -73,10 +73,10 @@ public static class BookEndpoints
                 book.AddCopy($"BC-{id}-{i:D2}");
             store.Add(book);
 
-            return Results.Created($"/api/books/{book.Id}", ToDto(book));
+            return Results.Created($"/api/v1/books/{book.Id}", ToDto(book));
         }).AddEndpointFilter<ValidationFilter<SaveBookRequest>>();
 
-        // PUT /api/books/{id}
+        // PUT /api/v1/books/{id}
         group.MapPut("/{id}", (string id, SaveBookRequest request, ICatalogStore store) =>
         {
             if (!request.TryValidate(out var errors))
@@ -93,7 +93,7 @@ public static class BookEndpoints
             return Results.Ok(ToDto(replacement));
         }).AddEndpointFilter<ValidationFilter<SaveBookRequest>>();
 
-        // DELETE /api/books/{id}
+        // DELETE /api/v1/books/{id}
         group.MapDelete("/{id}", (string id, ICatalogStore store) =>
             store.Remove(id)
                 ? Results.NoContent()

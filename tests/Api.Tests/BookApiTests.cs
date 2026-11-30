@@ -41,7 +41,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
         var isbn = GenerateIsbn();
         var request = new SaveBookRequest(isbn, "Нова тестова книга", 2023, "Тестовий Автор", 3);
 
-        var postResponse = await _client.PostAsJsonAsync("/api/books", request);
+        var postResponse = await _client.PostAsJsonAsync("/api/v1/books", request);
         Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
 
         var location = postResponse.Headers.Location;
@@ -70,7 +70,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
         // 978-0-13-235088-4 вже є в початкових даних (Clean Code)
         var duplicate = new SaveBookRequest("978-0-13-235088-4", "Дублікат Clean Code", 2024, "Інший Автор", 1);
 
-        var response = await _client.PostAsJsonAsync("/api/books", duplicate);
+        var response = await _client.PostAsJsonAsync("/api/v1/books", duplicate);
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 
         var body = await response.Content.ReadAsStringAsync();
@@ -83,7 +83,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
         // Невалідний запит: порожні isbn та назва, від'ємна кількість примірників, некоректний рік
         var request = new SaveBookRequest("", "", 1200, null, -1);
 
-        var response = await _client.PostAsJsonAsync("/api/books", request);
+        var response = await _client.PostAsJsonAsync("/api/v1/books", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
         var body = await response.Content.ReadAsStringAsync();
@@ -93,7 +93,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     [Fact]
     public async Task Get_NonExistentBook_Returns404NotFound()
     {
-        var response = await _client.GetAsync("/api/books/non-existent-book-999");
+        var response = await _client.GetAsync("/api/v1/books/non-existent-book-999");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -102,13 +102,13 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     {
         var isbn = GenerateIsbn();
         var createReq = new SaveBookRequest(isbn, "Книга для оновлення", 2020, "Автор 2", 2);
-        var postResponse = await _client.PostAsJsonAsync("/api/books", createReq);
+        var postResponse = await _client.PostAsJsonAsync("/api/v1/books", createReq);
         Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
         var created = await postResponse.Content.ReadFromJsonAsync<BookDto>(JsonOptions);
         Assert.NotNull(created);
 
         var updateReq = new SaveBookRequest(isbn, "Оновлена назва книги", 2021, "Автор 2", 5);
-        var putResponse = await _client.PutAsJsonAsync($"/api/books/{created.Id}", updateReq);
+        var putResponse = await _client.PutAsJsonAsync($"/api/v1/books/{created.Id}", updateReq);
         Assert.Equal(HttpStatusCode.OK, putResponse.StatusCode);
 
         var updated = await putResponse.Content.ReadFromJsonAsync<BookDto>(JsonOptions);
@@ -122,7 +122,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     public async Task Put_NonExistentBook_Returns404NotFound()
     {
         var updateReq = new SaveBookRequest(GenerateIsbn(), "Невідома книга", 2020, "Автор", 1);
-        var response = await _client.PutAsJsonAsync("/api/books/no-such-id-404", updateReq);
+        var response = await _client.PutAsJsonAsync("/api/v1/books/no-such-id-404", updateReq);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -131,13 +131,13 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     {
         var isbn = GenerateIsbn();
         var createReq = new SaveBookRequest(isbn, "Книга для перевірки валідації", 2020, "Автор 3", 1);
-        var postResponse = await _client.PostAsJsonAsync("/api/books", createReq);
+        var postResponse = await _client.PostAsJsonAsync("/api/v1/books", createReq);
         Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
         var created = await postResponse.Content.ReadFromJsonAsync<BookDto>(JsonOptions);
         Assert.NotNull(created);
 
         var invalidUpdate = new SaveBookRequest("", "", 1000, null, -5);
-        var putResponse = await _client.PutAsJsonAsync($"/api/books/{created.Id}", invalidUpdate);
+        var putResponse = await _client.PutAsJsonAsync($"/api/v1/books/{created.Id}", invalidUpdate);
         Assert.Equal(HttpStatusCode.BadRequest, putResponse.StatusCode);
     }
 
@@ -146,29 +146,29 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     {
         var isbn = GenerateIsbn();
         var createReq = new SaveBookRequest(isbn, "Книга для видалення", 2022, "Автор 4", 1);
-        var postResponse = await _client.PostAsJsonAsync("/api/books", createReq);
+        var postResponse = await _client.PostAsJsonAsync("/api/v1/books", createReq);
         Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
         var created = await postResponse.Content.ReadFromJsonAsync<BookDto>(JsonOptions);
         Assert.NotNull(created);
 
-        var delResponse = await _client.DeleteAsync($"/api/books/{created.Id}");
+        var delResponse = await _client.DeleteAsync($"/api/v1/books/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, delResponse.StatusCode);
 
-        var getResponse = await _client.GetAsync($"/api/books/{created.Id}");
+        var getResponse = await _client.GetAsync($"/api/v1/books/{created.Id}");
         Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
     }
 
     [Fact]
     public async Task Delete_NonExistentBook_Returns404NotFound()
     {
-        var response = await _client.DeleteAsync("/api/books/no-such-book-to-del");
+        var response = await _client.DeleteAsync("/api/v1/books/no-such-book-to-del");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public async Task Get_WithPagination_ReturnsPagedResult()
     {
-        var response = await _client.GetAsync("/api/books?page=1&pageSize=2");
+        var response = await _client.GetAsync("/api/v1/books?page=1&pageSize=2");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var paged = await response.Content.ReadFromJsonAsync<PagedResult<BookDto>>(JsonOptions);
@@ -182,7 +182,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     [Fact]
     public async Task Get_WithAuthorFilter_ReturnsFiltered()
     {
-        var response = await _client.GetAsync("/api/books?author=Martin");
+        var response = await _client.GetAsync("/api/v1/books?author=Martin");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var items = await response.Content.ReadFromJsonAsync<List<BookDto>>(JsonOptions);
@@ -194,7 +194,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     [Fact]
     public async Task Get_WithSearch_ReturnsMatchingBooks()
     {
-        var response = await _client.GetAsync("/api/books?search=Code");
+        var response = await _client.GetAsync("/api/v1/books?search=Code");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var items = await response.Content.ReadFromJsonAsync<List<BookDto>>(JsonOptions);
@@ -204,7 +204,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
     [Fact]
     public async Task LowStock_ReturnsBooksWithFewCopies()
     {
-        var response = await _client.GetAsync("/api/books/low-stock?threshold=5");
+        var response = await _client.GetAsync("/api/v1/books/low-stock?threshold=5");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var items = await response.Content.ReadFromJsonAsync<List<BookDto>>(JsonOptions);
@@ -224,7 +224,7 @@ public class BookApiTests : IClassFixture<TestWebApplicationFactory>
         }).CreateClient();
 
         var request = new SaveBookRequest(GenerateIsbn(), "Конфліктна книга", 2021, "Автор", 1);
-        var response = await clientWithConflict.PostAsJsonAsync("/api/books", request);
+        var response = await clientWithConflict.PostAsJsonAsync("/api/v1/books", request);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();

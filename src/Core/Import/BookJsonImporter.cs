@@ -5,13 +5,17 @@ namespace Core.Import;
 
 public static class BookJsonImporter
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     public static ImportResult<BookDto> Load(string path)
     {
         try
         {
             string json = File.ReadAllText(path);
-            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-            List<BookDto>? rawItems = JsonSerializer.Deserialize<List<BookDto>>(json, options);
+            List<BookDto>? rawItems = JsonSerializer.Deserialize<List<BookDto>>(json, JsonOptions);
 
             if (rawItems is null || rawItems.Count == 0)
             {

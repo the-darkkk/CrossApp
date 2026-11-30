@@ -100,12 +100,12 @@ dotnet run --project src/Api
 | Метод | Маршрут | Опис | Тіло запиту | Коди |
 |---|---|---|---|---|
 | GET | `/health` | Перевірка стану API | — | 200 |
-| GET | `/api/books` | Список книг (`search`, `author`, `page`, `pageSize`) | — | 200 |
-| GET | `/api/books/{id}` | Книга за ID | — | 200, 404 |
-| GET | `/api/books/low-stock` | Книги з залишком примірників менше порогу (`threshold`) | — | 200 |
-| POST | `/api/books` | Створення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 201, 400, 409 |
-| PUT | `/api/books/{id}` | Оновлення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 200, 400, 404 |
-| DELETE | `/api/books/{id}` | Видалення книги | — | 204, 404 |
+| GET | `/api/v1/books` | Список книг (`search`, `author`, `page`, `pageSize`) | — | 200 |
+| GET | `/api/v1/books/{id}` | Книга за ID | — | 200, 404 |
+| GET | `/api/v1/books/low-stock` | Книги з залишком примірників менше порогу (`threshold`) | — | 200 |
+| POST | `/api/v1/books` | Створення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 201, 400, 409 |
+| PUT | `/api/v1/books/{id}` | Оновлення книги | JSON (`isbn`, `title`, `year`, `author`, `copies`) | 200, 400, 404 |
+| DELETE | `/api/v1/books/{id}` | Видалення книги | — | 204, 404 |
 
 ## База даних SQLite та EF Core
 
