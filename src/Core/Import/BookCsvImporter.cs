@@ -58,28 +58,28 @@ public static class BookCsvImporter
 
         return parts switch
         {
-            { Length: < 4 } 
+            { Length: < 4 }
                 => new ParseFailed($"замало колонок: {parts.Length}"),
 
-            ["B", _, "", _, _] or ["B", _, _, "", _] 
+            ["B", _, "", _, _] or ["B", _, _, "", _]
                 => new ParseFailed("ISBN або назва книги порожні"),
 
-            ["B", _, _, _, var year] when !int.TryParse(year, NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) || y < 1450 || y > DateTime.Now.Year 
+            ["B", _, _, _, var year] when !int.TryParse(year, NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) || y < 1450 || y > DateTime.Now.Year
                 => new ParseFailed($"рік книги '{year}' некоректний (1450-{DateTime.Now.Year})"),
 
-            ["B", var id, var isbn, var title, var year] 
+            ["B", var id, var isbn, var title, var year]
                 => new BookOk(new BookDto(id, isbn, title, int.Parse(year, CultureInfo.InvariantCulture))),
 
             [var id, var isbn, var title, var year] when parts[0] != "R" && int.TryParse(year, NumberStyles.Integer, CultureInfo.InvariantCulture, out int y)
                 => new BookOk(new BookDto(id, isbn, title, y)),
 
-            ["R", _, "", _] or ["R", _, _, ""] 
+            ["R", _, "", _] or ["R", _, _, ""]
                 => new ParseFailed("ПІБ або телефон читача порожні"),
 
-            ["R", var id, var name, var phone] 
+            ["R", var id, var name, var phone]
                 => new ReaderOk(new ReaderDto(id, name, phone)),
 
-            [var prefix, ..] when prefix != "B" && prefix != "R" 
+            [var prefix, ..] when prefix != "B" && prefix != "R"
                 => new ParseFailed($"невідомий тип запису '{prefix}' (очікується 'B' або 'R')"),
 
             _ => new ParseFailed($"невідповідна кількість колонок для цього типу ({parts.Length})")

@@ -5,7 +5,6 @@ using Contracts;
 using Core;
 using Core.Abstractions;
 using Core.Domain;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests;

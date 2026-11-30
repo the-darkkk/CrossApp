@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Api.Endpoints;
 using Api.Infrastructure;
 using Api.Validation;
@@ -9,7 +10,6 @@ using Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
-using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
