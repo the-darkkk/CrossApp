@@ -7,9 +7,10 @@ using Core.Dto;
 namespace Core.Storage;
 
 /// <summary>
-/// Файлове сховище каталогу з атомарним записом (.tmp + File.Move)
-/// та безпечною серіалізацією UTF-8 (тиждень 9).
+/// Файлове сховище каталогу з атомарним записом (.tmp + File.Move).
+/// Використовується Cli; API використовує EfCatalogStore.
 /// </summary>
+[Obsolete("Залишається для Cli (lab09). Нова функціональність — лише через EfCatalogStore.")]
 public sealed class FileCatalogStore(string path) : ICatalogStore
 {
     private static readonly JsonSerializerOptions Options = new()
@@ -61,7 +62,9 @@ public sealed class FileCatalogStore(string path) : ICatalogStore
         {
             try
             {
+#pragma warning disable CS0618 // Product та FileCatalogStore є Obsolete — використання всередині пакету прийнятно
                 var product = Product.FromDto(dtos[i]);
+#pragma warning restore CS0618
                 _cache[product.Id] = product;
             }
             catch (Exception ex) when (ex is ArgumentException or DomainException)

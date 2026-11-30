@@ -8,6 +8,8 @@ using Core.Services;
 using Core.Storage;
 using Microsoft.Extensions.Configuration;
 
+#pragma warning disable CS0618 // FileCatalogStore є Obsolete — Cli використовує файлове сховище навмисно
+
 var envName = Environment.GetEnvironmentVariable("CROSSAPP_ENVIRONMENT") ?? "Development";
 var config = new ConfigurationBuilder()
     .SetBasePath(AppContext.BaseDirectory)

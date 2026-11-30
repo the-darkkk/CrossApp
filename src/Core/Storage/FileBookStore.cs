@@ -8,9 +8,8 @@ namespace Core.Storage;
 /// <summary>
 /// Файлова реалізація сховища книг: той самий контракт IBookStore, інша механіка —
 /// кеш у пам'яті, дозавантаження при першому зверненні, запис на диск після кожної зміни.
-/// На диск ідуть DTO (BookDto з тижня 3), а мапінг роблять Book.FromDto / book.ToDto:
-/// формат файлу не диктує форму домену.
 /// </summary>
+[Obsolete("Замінено EfCatalogStore у lab11. Лишається для сумісності з IBookStore.")]
 public sealed class FileBookStore(string path) : IBookStore
 {
     private static readonly JsonSerializerOptions Options = new()

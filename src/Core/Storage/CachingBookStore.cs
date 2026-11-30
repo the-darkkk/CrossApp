@@ -4,10 +4,9 @@ using Core.Domain;
 namespace Core.Storage;
 
 /// <summary>
-/// Додаткове завдання 1: Декоратор, який приймає інший IBookStore у конструкторі.
-/// Той самий контракт — нова поведінка: кешує результат List() і GetById()
-/// доти, доки не відбудеться Add/Update/Remove (інвалідація кешу).
+/// Декоратор, який кешує результат List() та GetById() до наступної мутації.
 /// </summary>
+[Obsolete("Не використовується в поточній конфігурації DI. Лишається як референс патерну Decorator.")]
 public sealed class CachingBookStore(IBookStore inner) : IBookStore
 {
     private readonly IBookStore _inner = inner ?? throw new ArgumentNullException(nameof(inner));

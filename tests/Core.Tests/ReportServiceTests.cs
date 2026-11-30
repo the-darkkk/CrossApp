@@ -19,7 +19,7 @@ public sealed class ReportServiceTests
     public void TopByQuantity_IsDeterministic()
     {
         var top = ReportService.TopByQuantity(TestData.Items(), 2);
-        Assert.Equal(new[] { "SKU-BIG", "SKU-MID" }, top.Select(l => l.Sku));
+        Assert.Equal(["SKU-BIG", "SKU-MID"], top.Select(l => l.Sku));
     }
 
     [Fact]

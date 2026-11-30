@@ -2,6 +2,8 @@ using Core.Domain;
 using Core.Storage;
 using Xunit;
 
+#pragma warning disable CS0618 // FileCatalogStore є Obsolete — тест перевіряє наявну поведінку
+
 namespace Core.Tests;
 
 public sealed class FileCatalogStoreTests
