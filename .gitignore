@@ -494,3 +494,7 @@ src/Api/data/app.db
 data/items.json
 *.tmp
 secrets.json
+
+# Docker bind-mount volume (Lab 14): дані контейнера не комітимо, лише .gitkeep
+/data/*
+!/data/.gitkeep

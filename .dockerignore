@@ -1,0 +1,37 @@
+# Артефакти збирання (у т.ч. Windows-збірки з хоста)
+bin/
+obj/
+**/bin/
+**/obj/
+**/TestResults/
+artifacts/
+
+# VCS та IDE
+.git/
+.gitignore
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Дані та БД — живуть у томі, не в образі
+data/
+**/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Docker-файли та локальне оточення (секрети не мають потрапляти в образ)
+Dockerfile
+**/Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose.*.yml
+.env
+.env.*
+
+# Документація та тести не потрібні для збирання Api/Web
+docs/
+tests/
+*.md

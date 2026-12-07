@@ -8,14 +8,20 @@
 ```text
 CrossApp/
 ├── .editorconfig             # Єдині правила форматування та аналізаторів коду
+├── .dockerignore             # Що НЕ потрапляє в build context (bin, obj, .git, *.db, ...)
+├── .env.example              # Шаблон змінних для docker compose (порти, назва БД, тег образу)
 ├── Directory.Build.props     # Спільні налаштування збірки (Nullable, TreatWarningsAsErrors)
+├── Dockerfile                # Multi-stage образ Api (sdk -> aspnet runtime)
+├── docker-compose.yml        # Запуск усієї системи: api + web, том ./data
+├── data/                     # Bind-mount том для SQLite у Docker (у Git лише .gitkeep)
+├── docs/samples/             # Приклади файлів каталогу (JSON/CSV) з ранніх лабораторних
 ├── src/
 │   ├── Api/                  # Minimal API (ASP.NET Core), OpenAPI, Scalar, ProblemDetails, DI
 │   ├── Cli/                  # Точка входу CLI, конфігурація
 │   ├── Contracts/            # Спільні DTO та контракти обміну даними
 │   ├── Core/                 # Доменна модель, інтерфейси сховищ, винятки (чистий C#, без EF Core)
 │   ├── Infrastructure/       # EF Core, AppDbContext, EfCatalogStore, SQLite, Migrations
-│   └── Web/                  # Blazor-клієнт (Interactive Server)
+│   └── Web/                  # Blazor-клієнт (Interactive Server) + власний Dockerfile
 └── tests/
     ├── Api.Tests/            # Інтеграційні тести API та EfCatalogStore
     └── Core.Tests/           # xUnit тести домену, сервісів та архітектурних обмежень
@@ -123,7 +129,7 @@ dotnet run --project src/Api
 
 | Метод | Маршрут | Опис | Тіло запиту | Коди |
 |---|---|---|---|---|
-| GET | `/health` | Перевірка стану API | — | 200 |
+| GET | `/health` | Перевірка стану API та доступності БД (`AddHealthChecks` + `AddDbContextCheck`) | — | 200, 503 |
 | GET | `/api/v1/books` | Список книг (`search`, `author`, `sortBy`, `sortDesc`, `page`, `pageSize`) | — | 200 |
 | GET | `/api/v1/books/{id}` | Книга за ID | — | 200, 404 |
 | GET | `/api/v1/books/low-stock` | Книги з залишком примірників менше порогу (`threshold`) | — | 200 |
@@ -163,7 +169,7 @@ Remove-Item src\Api\data\app.db* -Force
 # 2. Наново накатити схему з міграцій
 dotnet ef database update --project src/Infrastructure --startup-project src/Api
 ```
-При запуску в середовищі `Development` сервіс автоматично застосовує міграції (`Database.Migrate()`) та заповнює базу початковими даними при першому старті.
+При кожному старті (у будь-якому середовищі, зокрема `Production` у Docker) сервіс автоматично застосовує міграції (`Database.Migrate()`). У середовищі `Development` порожня база додатково заповнюється початковими даними.
 
 ## Веб-інтерфейс
 
@@ -193,3 +199,131 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 
 ### Скріншот інтерфейсу
 ![Каталог книг у Blazor UI](docs/screenshot_web.png)
+
+## Запуск у Docker
+
+Вимоги: Docker Engine з плагіном Compose (Docker Desktop, Podman або Docker у WSL2 / Linux / macOS). .NET SDK на хості **не потрібен** — усе збирається всередині контейнера.
+
+### Швидкий старт
+
+```bash
+cp .env.example .env          # необов'язково: без .env діють значення за замовчуванням
+docker compose up --build     # збірка образів і запуск api + web (з -d — у фоні)
+```
+
+| Що | Адреса з хоста |
+|---|---|
+| Health check | http://localhost:8080/health → `{"status":"ok","checks":{"database":"Healthy"}}` |
+| Scalar UI | http://localhost:8080/scalar/v1 (вмикається `OPENAPI_ENABLED=true`) |
+| OpenAPI JSON | http://localhost:8080/openapi/v1.json |
+| REST API | http://localhost:8080/api/v1/books |
+| Blazor Web | http://localhost:5090 |
+
+### Команди
+
+| Команда | Призначення |
+|---|---|
+| `docker compose up --build` | Збірка та запуск (з `-d` — у фоні, з `--wait` — дочекатися `healthy`) |
+| `docker compose ps` | Стан сервісів (`api` має бути `Up (healthy)`) |
+| `docker compose logs -f api` | Логи Api: старт Kestrel на `:8080`, застосовані міграції |
+| `docker compose restart api` | Перезапуск контейнера без перестворення |
+| `docker compose down` | Зупинка та видалення контейнерів — **дані в `./data` лишаються** |
+| `docker compose down -v` | Те саме + видалення named volumes (у цьому проєкті БД у bind mount `./data`, тож файл БД лишиться; для named volume це було б безповоротне видалення даних) |
+| `docker compose build --no-cache` | Перезбирання без кешу шарів |
+| `docker images` | Розмір образів (`crossapp-api` ≈ 105 MB стиснутого вмісту — розмір aspnet runtime, а не SDK) |
+
+Приклад CRUD-сценарію з хоста (bash):
+
+```bash
+curl -i http://localhost:8080/health
+curl -X POST http://localhost:8080/api/v1/books \
+     -H "Content-Type: application/json" \
+     -d '{"isbn":"978-617-12345-6","title":"Кобзар","year":1840,"author":"Тарас Шевченко","copies":2}'
+curl -G http://localhost:8080/api/v1/books --data-urlencode "search=Кобзар"
+```
+
+Перевірка персистентності: `POST` → `docker compose down` → `docker compose up -d` → `GET` повертає ту саму книгу, а файл `./data/app.db` існує на хості.
+
+### Як це влаштовано
+
+**Dockerfile (multi-stage):**
+1. Етап `build` (`mcr.microsoft.com/dotnet/sdk:10.0`): спочатку копіюються лише `*.sln`, `Directory.Build.props` та `*.csproj` і виконується `dotnet restore` — цей шар кешується й не перебудовується при зміні `.cs`-файлів. Потім `COPY . .` і `dotnet publish -c Release`.
+2. Етап `final` (`mcr.microsoft.com/dotnet/aspnet:10.0`): лише ASP.NET Core Runtime і результат `publish`. SDK, компілятор, вихідний код, `obj` і NuGet-кеш у фінальний образ не потрапляють.
+
+**Що в образі, а що поза ним:**
+- В образі: скомпільований Api та .NET Runtime.
+- Поза образом: конфігурація (змінні `environment` у compose / `.env`), дані (том `./data:/app/data`), порти (`ports`).
+
+**Конфігурація через змінні середовища** (подвійне `__` = роздільник секцій `:`):
+
+| Змінна (compose) | Ключ конфігурації | Значення в контейнері |
+|---|---|---|
+| `ASPNETCORE_URLS` | — | `http://+:8080` (слухати всі інтерфейси контейнера) |
+| `ASPNETCORE_ENVIRONMENT` | — | `Production` |
+| `ConnectionStrings__AppDb` | `ConnectionStrings:AppDb` | `Data Source=/app/data/${DB_NAME}` |
+| `Cors__WebOrigin` | `Cors:WebOrigin` | `http://localhost:${WEB_PORT}` |
+| `OpenApi__Enabled` | `OpenApi:Enabled` | вмикає Scalar/OpenAPI у `Production` |
+| `Api__BaseUrl` (web) | `Api:BaseUrl` | `http://api:8080` — ім'я сервісу в мережі compose |
+
+Змінити порт чи рядок підключення можна **без перезбирання образу** — у `.env` або змінною оболонки, після чого виконати `docker compose up -d`.
+
+**Файл `.env`** (шаблон — `.env.example`, сам `.env` у `.gitignore`): `API_PORT`, `WEB_PORT`, `DB_NAME`, `OPENAPI_ENABLED`, `IMAGE_PREFIX`, `IMAGE_TAG`. У compose вони підставляються як `${API_PORT:-8080}`, тож проєкт запускається і без `.env`. Справжніх секретів у проєкті немає. У продакшені їх передавали б через Docker secrets / секрети CI / Key Vault, а не через файли в Git.
+
+**Міграції:** застосовуються при старті Api (`Database.Migrate()` у `Program.cs`, варіант «а»). Для навчального проєкту з однією реплікою це найпростіше: образ не потребує `dotnet-ef`, а порожній том одразу отримує схему. EF Core бере ексклюзивне блокування `__EFMigrationsLock`, тому паралельний старт кількох реплік не зламає схему.
+
+**Health check:** `/health` використовує вбудований механізм `AddHealthChecks()` + `AddDbContextCheck<AppDbContext>()` і повертає `503`, якщо БД недоступна. У compose налаштовано `healthcheck`. В образі `aspnet` немає `curl`/`wget`, тому HTTP-запит робиться засобами `bash` (`/dev/tcp`), а образ не збільшується. Сервіс `web` стартує лише після того, як `api` стане `healthy` (`depends_on: condition: service_healthy`).
+
+### Якщо порт зайнятий
+
+Змініть **ліву** (хостову) частину відображення портів — код і образ не змінюються:
+
+```bash
+# у .env
+API_PORT=8081
+# або разово
+API_PORT=8081 docker compose up -d
+```
+
+Це еквівалентно `ports: - "8081:8080"`: всередині контейнера Api так само слухає `8080`, а з хоста він доступний на `http://localhost:8081`.
+
+### Як Web звертається до Api
+
+- **Web у контейнері** (сервіс `web` у compose): `Api__BaseUrl=http://api:8080`. У мережі compose хостом є ім'я сервісу, а не `localhost`.
+- **Web локально** (`dotnet run --project src/Web`), а Api — у контейнері: базова адреса задається ключем `Api:BaseUrl` у `src/Web/appsettings.json` (за замовчуванням `http://localhost:5080`). Її можна перевизначити без зміни коду:
+  ```powershell
+  $env:Api__BaseUrl = "http://localhost:8080"
+  dotnet run --project src/Web --urls http://localhost:5090
+  ```
+
+### Кросплатформність
+
+- У `Dockerfile` і `docker-compose.yml` немає абсолютних Windows-шляхів і зворотних слешів. Шляхи в `COPY` відповідають регістру реальних каталогів (Linux-образ чутливий до регістру).
+- `.editorconfig` задає `end_of_line = lf`, а `.dockerignore` відсікає Windows-артефакти `bin/`/`obj/`.
+- Збірка не залежить від локального NuGet-кешу: `docker builder prune -af && docker compose build` проходить з нуля.
+- Перевірено в Docker Engine у WSL2 (Debian) зі збиранням безпосередньо з `/mnt/c/...`.
+
+### Мультиплатформна збірка (amd64 + arm64)
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 -t crossapp-api:multiarch --load .
+docker image ls --tree crossapp-api:multiarch
+```
+
+Навіщо: той самий тег працює і на звичайних x86-64 серверах/ПК, і на ARM (Apple Silicon, Raspberry Pi, AWS Graviton). Docker автоматично завантажує варіант під архітектуру хоста. Етап `build` запускається з `--platform=$BUILDPLATFORM`, а код крос-компілюється через `dotnet publish -a $TARGETARCH`, тому емуляція QEMU не потрібна. Фінальний етап не містить `RUN`. (`--load` для кількох платформ вимагає containerd image store; інакше використовуйте `--push` у реєстр.)
+
+### Публікація в GitHub Container Registry (вручну)
+
+```bash
+# 1. Personal Access Token (classic) зі scope write:packages
+echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
+
+# 2а. Один образ: зібрати через compose з префіксом GHCR і запушити
+IMAGE_PREFIX=ghcr.io/<github-user>/crossapp IMAGE_TAG=lab14 docker compose build
+docker push ghcr.io/<github-user>/crossapp-api:lab14
+
+# 2б. Або одразу мультиплатформний образ
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t ghcr.io/<github-user>/crossapp-api:lab14 --push .
+```
+
+Мітка `org.opencontainers.image.source` у Dockerfile прив'язує пакет до репозиторію на GitHub. Новий пакет у GHCR за замовчуванням приватний, видимість змінюється в налаштуваннях пакета. На тижні 16 ці кроки виконуватиме CI (GitHub Actions) замість ручного `docker push`.

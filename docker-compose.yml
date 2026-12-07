@@ -1,0 +1,49 @@
+# Запуск усієї системи: docker compose up --build
+# Значення ${VAR:-default} беруться з файлу .env (див. .env.example) або зі змінних оболонки;
+# без .env використовуються значення за замовчуванням.
+name: crossapp
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${IMAGE_PREFIX:-crossapp}-api:${IMAGE_TAG:-latest}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__AppDb=Data Source=/app/data/${DB_NAME:-app.db}
+      - Cors__WebOrigin=http://localhost:${WEB_PORT:-5090}
+      - OpenApi__Enabled=${OPENAPI_ENABLED:-true}
+      # Приховати SQL кожного запиту; логи міграцій і старту Kestrel лишаються
+      - Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Warning
+    volumes:
+      # bind mount: файл БД лежить на хості у ./data і переживає down/up
+      - ./data:/app/data
+    healthcheck:
+      # В образі aspnet немає curl/wget, тому HTTP-запит робиться засобами bash (/dev/tcp).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: src/Web/Dockerfile
+    image: ${IMAGE_PREFIX:-crossapp}-web:${IMAGE_TAG:-latest}
+    ports:
+      - "${WEB_PORT:-5090}:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      # Усередині мережі compose Api доступний за іменем сервісу, а не localhost
+      - Api__BaseUrl=http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
