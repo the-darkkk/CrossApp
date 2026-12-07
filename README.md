@@ -310,20 +310,3 @@ docker image ls --tree crossapp-api:multiarch
 ```
 
 Навіщо: той самий тег працює і на звичайних x86-64 серверах/ПК, і на ARM (Apple Silicon, Raspberry Pi, AWS Graviton). Docker автоматично завантажує варіант під архітектуру хоста. Етап `build` запускається з `--platform=$BUILDPLATFORM`, а код крос-компілюється через `dotnet publish -a $TARGETARCH`, тому емуляція QEMU не потрібна. Фінальний етап не містить `RUN`. (`--load` для кількох платформ вимагає containerd image store; інакше використовуйте `--push` у реєстр.)
-
-### Публікація в GitHub Container Registry (вручну)
-
-```bash
-# 1. Personal Access Token (classic) зі scope write:packages
-echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
-
-# 2а. Один образ: зібрати через compose з префіксом GHCR і запушити
-IMAGE_PREFIX=ghcr.io/<github-user>/crossapp IMAGE_TAG=lab14 docker compose build
-docker push ghcr.io/<github-user>/crossapp-api:lab14
-
-# 2б. Або одразу мультиплатформний образ
-docker buildx build --platform linux/amd64,linux/arm64 \
-  -t ghcr.io/<github-user>/crossapp-api:lab14 --push .
-```
-
-Мітка `org.opencontainers.image.source` у Dockerfile прив'язує пакет до репозиторію на GitHub. Новий пакет у GHCR за замовчуванням приватний, видимість змінюється в налаштуваннях пакета. На тижні 16 ці кроки виконуватиме CI (GitHub Actions) замість ручного `docker push`.
